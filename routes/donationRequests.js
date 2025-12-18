@@ -1,0 +1,383 @@
+const express = require('express');
+const router = express.Router();
+const DonationRequest = require('../models/DonationRequest');
+const User = require('../models/User');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+
+// Create donation request
+router.post('/', authenticateToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (user.status !== 'active') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Blocked users cannot create donation requests' 
+      });
+    }
+
+    const {
+      recipientName,
+      recipientDistrict,
+      recipientUpazila,
+      hospitalName,
+      fullAddress,
+      bloodGroup,
+      donationDate,
+      donationTime,
+      requestMessage
+    } = req.body;
+
+    const donationRequest = new DonationRequest({
+      requesterId: req.user._id,
+      requesterName: req.user.name,
+      requesterEmail: req.user.email,
+      recipientName,
+      recipientDistrict,
+      recipientUpazila,
+      hospitalName,
+      fullAddress,
+      bloodGroup,
+      donationDate,
+      donationTime,
+      requestMessage,
+      status: 'pending'
+    });
+
+    await donationRequest.save();
+
+    res.status(201).json({
+      success: true,
+      message: 'Donation request created successfully',
+      data: { donationRequest }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to create donation request',
+      error: error.message 
+    });
+  }
+});
+
+// Get all donation requests (with filters)
+router.get('/', authenticateToken, async (req, res) => {
+  try {
+    const { 
+      status, 
+      bloodGroup, 
+      district, 
+      page = 1, 
+      limit = 10,
+      myRequests = false 
+    } = req.query;
+
+    const query = {};
+
+    // If myRequests is true, only show user's own requests
+    if (myRequests === 'true') {
+      query.requesterId = req.user._id;
+    }
+
+    // If user is donor, only show their requests
+    if (req.user.role === 'donor' && myRequests !== 'false') {
+      query.requesterId = req.user._id;
+    }
+
+    // If user is volunteer or admin, show all requests
+    if (req.user.role === 'volunteer' || req.user.role === 'admin') {
+      // Can see all requests, but can filter
+    }
+
+    if (status) {
+      query.status = status;
+    } else if (req.query.pendingOnly === 'true') {
+      // For public page - only pending requests
+      query.status = 'pending';
+    }
+
+    if (bloodGroup) {
+      query.bloodGroup = bloodGroup;
+    }
+
+    if (district) {
+      query.recipientDistrict = district;
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const donationRequests = await DonationRequest.find(query)
+      .populate('requesterId', 'name email avatar')
+      .populate('donorId', 'name email avatar')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const total = await DonationRequest.countDocuments(query);
+
+    res.json({
+      success: true,
+      data: {
+        donationRequests,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(total / parseInt(limit)),
+          totalRequests: total,
+          hasNext: skip + donationRequests.length < total,
+          hasPrev: parseInt(page) > 1
+        }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch donation requests' 
+    });
+  }
+});
+
+// Get single donation request
+router.get('/:id', authenticateToken, async (req, res) => {
+  try {
+    const donationRequest = await DonationRequest.findById(req.params.id)
+      .populate('requesterId', 'name email avatar')
+      .populate('donorId', 'name email avatar bloodGroup district upazila');
+
+    if (!donationRequest) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Donation request not found' 
+      });
+    }
+
+    res.json({
+      success: true,
+      data: { donationRequest }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch donation request' 
+    });
+  }
+});
+
+// Update donation request
+router.put('/:id', authenticateToken, async (req, res) => {
+  try {
+    const donationRequest = await DonationRequest.findById(req.params.id);
+
+    if (!donationRequest) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Donation request not found' 
+      });
+    }
+
+    // Only requester, admin, or volunteer can update
+    const canUpdate = 
+      donationRequest.requesterId.toString() === req.user._id.toString() ||
+      req.user.role === 'admin' ||
+      req.user.role === 'volunteer';
+
+    if (!canUpdate) {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Not authorized to update this request' 
+      });
+    }
+
+    // Volunteers can only update status
+    if (req.user.role === 'volunteer') {
+      if (req.body.status) {
+        donationRequest.status = req.body.status;
+      }
+    } else {
+      // Admin and requester can update all fields
+      const {
+        recipientName,
+        recipientDistrict,
+        recipientUpazila,
+        hospitalName,
+        fullAddress,
+        bloodGroup,
+        donationDate,
+        donationTime,
+        requestMessage,
+        status
+      } = req.body;
+
+      if (recipientName) donationRequest.recipientName = recipientName;
+      if (recipientDistrict) donationRequest.recipientDistrict = recipientDistrict;
+      if (recipientUpazila) donationRequest.recipientUpazila = recipientUpazila;
+      if (hospitalName) donationRequest.hospitalName = hospitalName;
+      if (fullAddress) donationRequest.fullAddress = fullAddress;
+      if (bloodGroup) donationRequest.bloodGroup = bloodGroup;
+      if (donationDate) donationRequest.donationDate = donationDate;
+      if (donationTime) donationRequest.donationTime = donationTime;
+      if (requestMessage) donationRequest.requestMessage = requestMessage;
+      if (status) donationRequest.status = status;
+    }
+
+    await donationRequest.save();
+
+    const updated = await DonationRequest.findById(req.params.id)
+      .populate('requesterId', 'name email avatar')
+      .populate('donorId', 'name email avatar');
+
+    res.json({
+      success: true,
+      message: 'Donation request updated successfully',
+      data: { donationRequest: updated }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to update donation request' 
+    });
+  }
+});
+
+// Donate blood (change status to inprogress)
+router.post('/:id/donate', authenticateToken, async (req, res) => {
+  try {
+    const donationRequest = await DonationRequest.findById(req.params.id);
+
+    if (!donationRequest) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Donation request not found' 
+      });
+    }
+
+    if (donationRequest.status !== 'pending') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'This request is no longer available' 
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (user.status !== 'active') {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Blocked users cannot donate' 
+      });
+    }
+
+    donationRequest.status = 'inprogress';
+    donationRequest.donorId = req.user._id;
+    donationRequest.donorName = req.user.name;
+    donationRequest.donorEmail = req.user.email;
+
+    await donationRequest.save();
+
+    const updated = await DonationRequest.findById(req.params.id)
+      .populate('requesterId', 'name email avatar')
+      .populate('donorId', 'name email avatar');
+
+    res.json({
+      success: true,
+      message: 'Donation confirmed successfully',
+      data: { donationRequest: updated }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to confirm donation' 
+    });
+  }
+});
+
+// Update donation status (done or canceled)
+router.patch('/:id/status', authenticateToken, async (req, res) => {
+  try {
+    const { status } = req.body;
+    const donationRequest = await DonationRequest.findById(req.params.id);
+
+    if (!donationRequest) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Donation request not found' 
+      });
+    }
+
+    // Only requester, donor, admin, or volunteer can update status
+    const canUpdate = 
+      donationRequest.requesterId.toString() === req.user._id.toString() ||
+      donationRequest.donorId?.toString() === req.user._id.toString() ||
+      req.user.role === 'admin' ||
+      req.user.role === 'volunteer';
+
+    if (!canUpdate) {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Not authorized to update status' 
+      });
+    }
+
+    if (!['pending', 'inprogress', 'done', 'canceled'].includes(status)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Invalid status' 
+      });
+    }
+
+    donationRequest.status = status;
+    await donationRequest.save();
+
+    const updated = await DonationRequest.findById(req.params.id)
+      .populate('requesterId', 'name email avatar')
+      .populate('donorId', 'name email avatar');
+
+    res.json({
+      success: true,
+      message: 'Status updated successfully',
+      data: { donationRequest: updated }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to update status' 
+    });
+  }
+});
+
+// Delete donation request
+router.delete('/:id', authenticateToken, async (req, res) => {
+  try {
+    const donationRequest = await DonationRequest.findById(req.params.id);
+
+    if (!donationRequest) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Donation request not found' 
+      });
+    }
+
+    // Only requester or admin can delete
+    const canDelete = 
+      donationRequest.requesterId.toString() === req.user._id.toString() ||
+      req.user.role === 'admin';
+
+    if (!canDelete) {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Not authorized to delete this request' 
+      });
+    }
+
+    await DonationRequest.findByIdAndDelete(req.params.id);
+
+    res.json({
+      success: true,
+      message: 'Donation request deleted successfully'
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to delete donation request' 
+    });
+  }
+});
+
+module.exports = router;
+
