@@ -30,7 +30,8 @@ router.post('/create-payment-intent', authenticateToken, async (req, res) => {
       currency: 'usd',
       metadata: {
         userId: req.user._id.toString(),
-        userName: req.user.name
+        userName: req.user.name,
+        timestamp: new Date().toISOString()
       }
     });
 
