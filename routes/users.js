@@ -3,7 +3,7 @@ const router = express.Router();
 const User = require('../models/User');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 
-// Get all users (Admin only)
+// Get all users (Admin only) with pagination and filtering
 router.get('/', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const { status, page = 1, limit = 10 } = req.query;
