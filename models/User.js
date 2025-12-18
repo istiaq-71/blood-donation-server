@@ -46,11 +46,16 @@ const userSchema = new mongoose.Schema({
   },
   firebaseUID: {
     type: String,
-    default: ''
+    default: '',
+    index: true
   }
 }, {
   timestamps: true
 });
+
+// Index for faster queries
+userSchema.index({ email: 1 });
+userSchema.index({ role: 1, status: 1 });
 
 module.exports = mongoose.model('User', userSchema);
 
