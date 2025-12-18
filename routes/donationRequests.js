@@ -8,6 +8,12 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 router.post('/', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'User not found' 
+      });
+    }
     if (user.status !== 'active') {
       return res.status(403).json({ 
         success: false, 
