@@ -68,15 +68,14 @@ const donationRequestSchema = new mongoose.Schema({
   donorEmail: {
     type: String,
     default: ''
+  },
+  donorPhone: {
+    type: String,
+    default: ''
   }
 }, {
   timestamps: true
 });
-
-// Indexes for better query performance
-donationRequestSchema.index({ requesterId: 1, status: 1 });
-donationRequestSchema.index({ status: 1, bloodGroup: 1 });
-donationRequestSchema.index({ recipientDistrict: 1, recipientUpazila: 1 });
 
 module.exports = mongoose.model('DonationRequest', donationRequestSchema);
 

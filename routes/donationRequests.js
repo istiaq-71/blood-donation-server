@@ -279,6 +279,15 @@ router.put('/:id', authenticateToken, async (req, res) => {
 // Donate blood (change status to inprogress)
 router.post('/:id/donate', authenticateToken, async (req, res) => {
   try {
+    const { phone } = req.body;
+    
+    if (!phone) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Phone number is required' 
+      });
+    }
+
     const donationRequest = await DonationRequest.findById(req.params.id);
 
     if (!donationRequest) {
@@ -303,12 +312,35 @@ router.post('/:id/donate', authenticateToken, async (req, res) => {
       });
     }
 
+    // Update user's phone if provided
+    if (phone && phone !== user.phone) {
+      user.phone = phone;
+      await user.save();
+    }
+
     donationRequest.status = 'inprogress';
     donationRequest.donorId = req.user._id;
     donationRequest.donorName = req.user.name;
     donationRequest.donorEmail = req.user.email;
+    donationRequest.donorPhone = phone;
 
     await donationRequest.save();
+
+    // Send notification to requester
+    const requester = await User.findById(donationRequest.requesterId);
+    if (requester) {
+      // Log notification (in production, you can send email/SMS here)
+      console.log(`\n=== DONATION NOTIFICATION ===`);
+      console.log(`To: ${requester.name} (${requester.email})`);
+      console.log(`Subject: Blood Donation Confirmed for ${donationRequest.recipientName}`);
+      console.log(`Message: ${req.user.name} has confirmed to donate blood for your request.`);
+      console.log(`Donor Details:`);
+      console.log(`  Name: ${req.user.name}`);
+      console.log(`  Email: ${req.user.email}`);
+      console.log(`  Phone: ${phone}`);
+      console.log(`  Blood Group: ${req.user.bloodGroup}`);
+      console.log(`=============================\n`);
+    }
 
     const updated = await DonationRequest.findById(req.params.id)
       .populate('requesterId', 'name email avatar')
