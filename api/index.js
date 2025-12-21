@@ -66,5 +66,8 @@ app.use((req, res) => {
 });
 
 // Export the Express app as a serverless function for Vercel
-module.exports = app;
+// Vercel expects a handler function, not the app directly
+module.exports = (req, res) => {
+  return app(req, res);
+};
 
