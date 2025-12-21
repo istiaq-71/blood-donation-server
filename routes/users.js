@@ -3,7 +3,40 @@ const router = express.Router();
 const User = require('../models/User');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 
-// Get all users (Admin only) with pagination and filtering
+// Public search users (for donor search page)
+router.get('/search', async (req, res) => {
+  try {
+    const { bloodGroup, district, upazila, status = 'active' } = req.query;
+    const query = { status: 'active' }; // Only show active users
+    
+    if (bloodGroup) {
+      query.bloodGroup = bloodGroup;
+    }
+    if (district) {
+      query.district = district;
+    }
+    if (upazila) {
+      query.upazila = upazila;
+    }
+
+    const users = await User.find(query)
+      .select('name email avatar bloodGroup district upazila')
+      .sort({ createdAt: -1 })
+      .limit(100); // Limit to 100 results for search
+
+    res.json({
+      success: true,
+      data: { users }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to search users' 
+    });
+  }
+});
+
+// Get all users (Admin only)
 router.get('/', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const { status, page = 1, limit = 10 } = req.query;
