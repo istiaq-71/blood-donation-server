@@ -72,6 +72,10 @@ const donationRequestSchema = new mongoose.Schema({
   donorPhone: {
     type: String,
     default: ''
+  },
+  donorMessage: {
+    type: String,
+    default: ''
   }
 }, {
   timestamps: true

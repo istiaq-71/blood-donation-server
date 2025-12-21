@@ -34,6 +34,7 @@ app.use('/api/users', require('../routes/users'));
 app.use('/api/donation-requests', require('../routes/donationRequests'));
 app.use('/api/funding', require('../routes/funding'));
 app.use('/api/stats', require('../routes/stats'));
+app.use('/api/notifications', require('../routes/notifications'));
 
 // Root route
 app.get('/', (req, res) => {
