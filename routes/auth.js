@@ -7,7 +7,7 @@ const { authenticateToken } = require('../middleware/auth');
 // Generate JWT token
 const generateToken = (userId) => {
   if (!process.env.JWT_SECRET) {
-    throw new Error('JWT_SECRET is not defined in environment variables');
+    throw new Error('JWT_SECRET is not configured');
   }
   return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
 };
@@ -120,10 +120,17 @@ router.post('/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
+    console.error('Error stack:', error.stack);
+    console.error('Environment check:', {
+      hasMongoDB: !!process.env.MONGODB_URI,
+      hasJWTSecret: !!process.env.JWT_SECRET,
+      mongooseState: mongoose.connection.readyState
+    });
+    
     res.status(500).json({ 
       success: false, 
       message: 'Login failed', 
-      error: error.message 
+      error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
     });
   }
 });
