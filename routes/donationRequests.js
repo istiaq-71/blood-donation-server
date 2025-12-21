@@ -8,12 +8,6 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 router.post('/', authenticateToken, async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
-    if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'User not found' 
-      });
-    }
     if (user.status !== 'active') {
       return res.status(403).json({ 
         success: false, 
@@ -65,7 +59,47 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// Get all donation requests (with filters)
+// Public endpoint: Get pending donation requests (no authentication required)
+router.get('/public', async (req, res) => {
+  try {
+    const { 
+      page = 1, 
+      limit = 10
+    } = req.query;
+
+    const query = { status: 'pending' }; // Only show pending requests for public
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const donationRequests = await DonationRequest.find(query)
+      .populate('requesterId', 'name email avatar')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const total = await DonationRequest.countDocuments(query);
+
+    res.json({
+      success: true,
+      data: {
+        donationRequests,
+        pagination: {
+          currentPage: parseInt(page),
+          totalPages: Math.ceil(total / parseInt(limit)),
+          totalRequests: total,
+          hasNext: skip + donationRequests.length < total,
+          hasPrev: parseInt(page) > 1
+        }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch donation requests' 
+    });
+  }
+});
+
+// Get all donation requests (with filters) - Protected route
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const { 
