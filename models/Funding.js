@@ -28,9 +28,5 @@ const fundingSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Index for payment tracking
-fundingSchema.index({ paymentIntentId: 1 }, { unique: true });
-fundingSchema.index({ userId: 1, status: 1 });
-
 module.exports = mongoose.model('Funding', fundingSchema);
 

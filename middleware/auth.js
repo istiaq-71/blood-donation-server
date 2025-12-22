@@ -26,7 +26,7 @@ const authenticateToken = async (req, res, next) => {
     if (user.status === 'blocked') {
       return res.status(403).json({ 
         success: false, 
-        message: 'Your account has been blocked. Please contact administrator.' 
+        message: 'Your account has been blocked' 
       });
     }
 

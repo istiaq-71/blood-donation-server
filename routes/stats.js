@@ -11,9 +11,9 @@ router.get('/dashboard', authenticateToken, authorizeRoles('admin', 'volunteer')
     const totalUsers = await User.countDocuments({ role: 'donor' });
     const totalRequests = await DonationRequest.countDocuments();
     
-    // Calculate total funding from completed payments only
+    // Calculate total funding
     const fundingRecords = await Funding.find({ status: 'completed' });
-    const totalFunding = fundingRecords.reduce((sum, fund) => sum + (fund.amount || 0), 0);
+    const totalFunding = fundingRecords.reduce((sum, fund) => sum + fund.amount, 0);
 
     res.json({
       success: true,

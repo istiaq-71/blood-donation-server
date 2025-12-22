@@ -35,6 +35,7 @@ app.use('/api/donation-requests', require('../routes/donationRequests'));
 app.use('/api/funding', require('../routes/funding'));
 app.use('/api/stats', require('../routes/stats'));
 app.use('/api/notifications', require('../routes/notifications'));
+app.use('/api/contact-messages', require('../routes/contactMessages'));
 
 // Root route
 app.get('/', (req, res) => {
@@ -48,6 +49,8 @@ app.get('/', (req, res) => {
       donationRequests: '/api/donation-requests',
       funding: '/api/funding',
       stats: '/api/stats',
+      notifications: '/api/notifications',
+      contactMessages: '/api/contact-messages',
       health: '/health'
     }
   });

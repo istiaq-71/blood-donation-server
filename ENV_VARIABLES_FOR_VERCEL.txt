@@ -1,0 +1,14 @@
+# Copy these to Vercel Server Project Environment Variables
+# Go to: Vercel Dashboard → blood-donation-server → Settings → Environment Variables
+# Add each variable one by one, select Production/Preview/Development, then Save
+
+CORS_ORIGIN=https://blood-donation-client-iota.vercel.app
+MONGODB_URI=your_mongodb_atlas_connection_string_here
+JWT_SECRET=your_jwt_secret_key_here_minimum_32_characters
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
+STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
+FIREBASE_API_KEY=your_firebase_api_key_here
+FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain_here
+FIREBASE_PROJECT_ID=your_firebase_project_id_here
+NODE_ENV=production
+
